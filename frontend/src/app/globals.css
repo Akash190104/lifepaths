@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-newsreader), Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-paper: #F8F6F1;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F2EFE8;
+  --color-ink: #1A1916;
+  --color-ink-secondary: #4A4740;
+  --color-stone: #6E6A60;
+  --color-hairline: #E5E0D5;
+  --color-hairline-strong: #D5CEC0;
+
+  --color-path-a: #2B4C7E;
+  --color-path-a-tint: #EEF3F9;
+  --color-path-b: #B4533C;
+  --color-path-b-tint: #FAF0ED;
+  --color-path-c: #2F6F5E;
+  --color-path-c-tint: #EDF5F2;
+  --color-ochre: #9A671F;
+  --color-ochre-tint: #FBF4E8;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --font-newsreader: "Newsreader Variable";
+    --font-jakarta: "Plus Jakarta Sans Variable";
+    --font-jetbrains: "JetBrains Mono Variable";
+  }
+
+  html,
+  body {
+    background-color: #F8F6F1;
+    color: #1A1916;
+    font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: #E5DEC9;
+    color: #1A1916;
+  }
+}
+
+@keyframes subtle-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.018);
+  }
+}
+
+@keyframes gentle-pulse-ring {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.animate-subtle-breathe {
+  animation: subtle-breathe 6.5s ease-in-out infinite;
+}
+
+.animate-gentle-pulse-ring {
+  animation: gentle-pulse-ring 2.2s ease-in-out infinite;
+}
+
+/* Custom warm minimal scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D8D1C4;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #BDB5A4;
+}

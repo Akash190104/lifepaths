@@ -1,0 +1,112 @@
+# =============================================================================
+# lifepaths — Optional Docker Compose Stack
+# =============================================================================
+# IMPORTANT — Apple Silicon (M1–M4) ML Note:
+#   Docker Desktop on macOS runs Linux containers inside a VM without Metal/MLX
+#   GPU passthrough. For native Apple Silicon voice cloning (`f5-tts-mlx`) and
+#   LivePortrait MPS acceleration, run natively on host macOS instead:
+#       ./scripts/setup_apple_silicon_ml.sh
+#       ./scripts/dev.sh
+#
+#   Inside Docker, use:
+#     - LLM_PROVIDER=ollama (Docker defaults OLLAMA_BASE_URL to
+#       http://host.docker.internal:11434 to reach Ollama on your host Mac;
+#       override via DOCKER_OLLAMA_BASE_URL), OR cloud keys
+#       (`LLM_PROVIDER=gemini` / `LLM_PROVIDER=anthropic`).
+#     - TTS defaults to `disabled` inside Docker because host MLX is unavailable
+#       in Linux containers (set DOCKER_TTS_PROVIDER=elevenlabs to use ElevenLabs).
+#     - AVATAR_MODE=liveportrait_loops works out of the box via built-in ffmpeg
+#       dual-loop fallback (with aged portraits if GEMINI_API_KEY is set).
+#
+# Usage:
+#   cp .env.example .env
+#   docker compose up
+# =============================================================================
+
+services:
+  backend:
+    image: python:3.12-slim
+    container_name: lifepaths-backend
+    working_dir: /app/backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8000"
+      DATABASE_URL: "sqlite+aiosqlite:////app/data/lifepaths.db"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
+      # Point Ollama to host machine when running in Docker unless overridden:
+      OLLAMA_BASE_URL: "${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
+      # Apple Silicon MLX (`f5_tts`) runs on host macOS, not Linux Docker containers:
+      TTS_PROVIDER: "${DOCKER_TTS_PROVIDER:-disabled}"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./backend:/app/backend
+      - ./data:/app/data
+      # Keep Linux container venv isolated from host macOS backend/.venv
+      - backend_venv:/app/backend/.venv
+    ports:
+      - "8000:8000"
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        if ! command -v ffmpeg >/dev/null 2>&1; then
+          apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+        fi
+        if [ ! -x /app/backend/.venv/bin/uvicorn ]; then
+          python -m venv /app/backend/.venv
+          /app/backend/.venv/bin/pip install --no-cache-dir --upgrade pip
+          /app/backend/.venv/bin/pip install --no-cache-dir -e /app/backend
+        fi
+        exec /app/backend/.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  frontend:
+    image: node:22-alpine
+    container_name: lifepaths-frontend
+    working_dir: /app/frontend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: "${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000}"
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend:/app/frontend
+      # Keep Linux node_modules & Next.js build cache isolated from host macOS
+      - frontend_node_modules:/app/frontend/node_modules
+      - frontend_next:/app/frontend/.next
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        if [ ! -d /app/frontend/node_modules/next ]; then
+          npm install
+        fi
+        exec npm run dev -- --hostname 0.0.0.0 --port 3000
+
+volumes:
+  backend_venv:
+  frontend_node_modules:
+  frontend_next:
